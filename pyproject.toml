@@ -27,11 +27,11 @@ license = { file = "LICENSE" }
 dependencies = [
     "nomad-lab>=1.3.0",
     "python-magic-bin; sys_platform == 'win32'",
-    "python-workflow-definition @ git+https://github.com/FAIRmat-NFDI/python-workflow-definition.git",
+    "python-workflow-definition @ git+https://github.com/FAIRmat-NFDI/python-workflow-definition.git@8f7c7832a1b1a093e71a8aab1af47e66d1cda022",
 ]
 
 [project.urls]
-Repository = "https://github.com/FAIRmat-NFDI/nomad-parser-pwd"
+Repository = "https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition"
 
 [project.optional-dependencies]
 dev = ["ruff", "pytest", "structlog"]

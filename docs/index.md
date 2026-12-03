@@ -8,20 +8,20 @@ The **nomad-parser-python-workflow-definition** is a NOMAD plugin designed to br
 ## Connecting to PWD
 The plugin connects to PWD by interpreting the standardized JSON graph structure:
 
-* **Input:** It accepts `workflow.json` files defined by the PWD standard.
+* **Input:** It accepts PWD `workflow.json` files, including optional `working_directory` and `output` execution metadata supported by the FAIRmat fork.
 
 * **Mapping:** It maps PWD nodes and edges to NOMAD's internal `Workflow` and `Task` schema.
 
-* **Validation:** It utilizes the upstream library to ensure schema compatibility.
+* **Validation:** It uses a commit-pinned [FAIRmat PWD fork](https://github.com/FAIRmat-NFDI/python-workflow-definition). The optional execution fields are not yet part of upstream PWD.
 
 ## Key Features & Functionality
 
 ### A. Smart Graph Simplification
-Raw PWD graphs often contain many "utility" nodes (e.g., parameter setters, getters) that clutter the visualization. This plugin implements a **Smart Graph Simplification** strategy using `networkx`:
+The parser keeps execution tasks with a `working_directory` input at the top level.
 
-* **Scientific Tasks:** Nodes that generate files (possess a `working_directory`) or act as topological "Hubs" (high connectivity) remain at the top level.
+* **Connected utility stages:** Each connected component of the remaining function graph becomes a separate `Utility Functions #N` subworkflow. Links across group boundaries and parallel branches are preserved.
 
-* **Utility Functions:** Low-level helper nodes are automatically grouped into a nested sub-workflow named "Utility Functions," ensuring the user sees a clean, high-level view of the scientific process.
+* **Pure Python workflows:** When there are no execution tasks, functions remain at the top level.
 
 ### B. Data Linking & Path Resolution
 The plugin extends the schema to make the graph interactive:
@@ -32,6 +32,9 @@ The plugin extends the schema to make the graph interactive:
 
 ### C. Robust Parsing
 The parser uses a robust detection mechanism (scanning for `"nodes": [...]`) to identify PWD files. This ensures reliable ingestion even during streaming uploads where standard JSON parsing might fail on partial buffers.
+
+### D. Python Function Provenance
+Function tasks link to metadata containing an inferred module, function name, and source-file path. This path does not verify or attach a source file. Importing a workflow does not execute it.
 
 ## Demo & Usage
 
@@ -47,5 +50,9 @@ A valid upload must contain the following "Companion Files":
 1.  **Start the GUI:** Run your local NOMAD instance and navigate to the UI.
 2.  **Upload:** Create a new upload and drop the example files (e.g., files in `tests/data/data_export/`).
 3.  **Visual Verification:**
-    * **Graph View:** Open the Workflow entry. You should see a simplified graph where utility nodes are hidden.
-    * **Data Links:** Click on a compute node. If the `working_directory` contains output files, NOMAD will navigate you to that specific file entry.
+    * **Graph View:** The QE examples contain six execution tasks and three utility stages. Enter `0:9` in the task filter to show all nine top-level tasks, then click a utility rectangle to expand it.
+    * **Data Links:** When an execution directory contains exactly one NOMAD-recognized mainfile, its task references that entry. Click the rectangle, then the workflow title, to navigate to the calculation. Unmatched or ambiguous directories remain local PWD tasks.
+
+The data-export ZIP is a GUI integration fixture with mock calculation directories and example QE outputs. It does not reproduce the publication's energy-volume dataset.
+
+For pinned package revisions, upload archives, presentation slides, and launch instructions, see the [PWD demo distro guide](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo).
