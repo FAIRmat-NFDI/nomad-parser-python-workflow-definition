@@ -33,7 +33,9 @@ and links to a prepared distribution, upload archives, and presentation slides.
 
 ## Installation and input format
 
-See [Development & Installation](installation.md) to work on the plugin itself.
+See the [installation guide](installation.md) for requirements, standalone
+development, installation in an existing NOMAD deployment, and optional
+distro-dev usage.
 A PWD bundle contains `workflow.json` (the graph), `workflow.py` (the function
 definitions), and `environment.yaml` (the software requirements).
 
