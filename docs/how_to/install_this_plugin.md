@@ -13,10 +13,11 @@ additional calculation parsers.
 | **Python 3.12** | Recommended for standalone development; used by CI and required by the prepared demo. The plugin declares Python `>=3.10`, but the chosen NOMAD release and its dependencies also constrain the Python version. |
 | **Git** | Required to clone this repository and install its Git-pinned PWD dependency. |
 | **[uv](https://docs.astral.sh/uv/)** | Used by the commands below to manage Python and dependencies. The prepared demo requires uv **0.11.28 or newer**. |
-| **libmagic** | Needed by NOMAD for file-type detection on Linux and macOS. Install it through your OS package manager, for example `brew install libmagic` on macOS. The Windows dependency uses `python-magic-bin`. |
 | **NOMAD Python package** | `nomad-lab>=1.3.0` is a declared dependency and is installed automatically. Standalone installation is checked with Python 3.12 and NOMAD 2.0.1; the demo pins its own tested NOMAD revision. |
 | **PWD library** | Installed automatically from the commit-pinned FAIRmat fork described below. |
 | **Docker and Docker Compose** | Needed for the optional local GUI demo, not for the standalone parser tests or documentation build. |
+
+See the [OS-specific notes](#os-specific-notes) for macOS and Windows details.
 
 Importing a PWD workflow archives its description; it does not execute its
 Python functions. You do not need Quantum ESPRESSO, AiiDA, pyiron, or the packages
@@ -62,10 +63,6 @@ For an existing Python environment, use its interpreter explicitly instead:
 uv pip install --python /path/to/environment/bin/python -e '.[dev]'
 ```
 
-On Windows, use the environment's `Scripts/python.exe` path. The prepared demo
-has been verified on macOS with Colima; this guide does not claim that its full
-GUI stack has been tested on every supported Python platform.
-
 ### Tests and linting
 
 From the parser repository root:
@@ -110,11 +107,9 @@ to test the parser with a complete local NOMAD GUI. It supplies Git-pinned
 submodules and a committed `uv.lock`, so you can reproduce the tested setup
 instead of resolving every component independently.
 
-In addition to Git and uv 0.11.28 or newer, start Docker Desktop or your Docker
-engine, with at least **8 GB RAM** available to Docker. Docker Compose must
-support `up --wait`. The local Keycloak test image uses amd64, so startup can
-take longer on Apple Silicon. Use **Python 3.12**, selected automatically by the
-distribution's `.python-version`.
+In addition to Git and uv 0.11.28 or newer, start your Docker engine with at least
+**8 GB RAM** available to Docker. Docker Compose must support `up --wait`. Use
+**Python 3.12**, selected automatically by the distribution's `.python-version`.
 
 ```bash
 git clone --branch demo/python-workflow-definition --recurse-submodules \
@@ -201,3 +196,29 @@ directory. Include the relevant calculation files and their configured NOMAD
 parsers when you want tasks to link to calculation entries. See the
 [demo tutorial](../tutorial/demo.md) for the expected bundle layout and reference
 matching behavior.
+
+## OS-specific notes
+
+Linux uses the common setup above without an additional OS-specific installation
+step. The following notes apply to macOS and Windows.
+
+### macOS
+
+NOMAD uses libmagic for file-type detection. If it is not already available,
+install it with Homebrew:
+
+```bash
+brew install libmagic
+```
+
+The prepared GUI demo has been verified on macOS with Colima. Start Colima or
+Docker Desktop before running `poe setup`. The local Keycloak test image uses
+amd64, so startup can take longer on Apple Silicon.
+
+### Windows
+
+When targeting an existing Python environment, use its `Scripts/python.exe` path
+instead of the `bin/python` path shown in the examples. The package dependencies
+install `python-magic-bin` automatically for file-type detection.
+
+The prepared demo's full GUI stack has not been verified on Windows.
