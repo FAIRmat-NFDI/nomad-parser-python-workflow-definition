@@ -31,7 +31,7 @@ Function tasks link to a `PythonFunctionSource` section containing the inferred 
 
 ## 4. Development & Installation
 
-See the [installation guide](docs/installation.md) for current requirements and
+See [Install This Plugin](docs/how_to/install_this_plugin.md) for current requirements and
 commands for standalone development, tests, documentation, and installation in
 an existing NOMAD deployment. It also covers the optional prepared distro-dev
 environment for GUI testing with pinned dependencies.
