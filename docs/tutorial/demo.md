@@ -1,0 +1,176 @@
+# Explore a PWD workflow in NOMAD
+
+This tutorial shows how a Python Workflow Definition (PWD) becomes an
+interactive workflow in NOMAD. You will import an example, expand connected
+helper stages, follow calculation tasks to their records, and inspect function
+source metadata. You do not need to install or run the simulation software.
+
+## Understand the example
+
+The example comes from the energy–volume workflow in the
+[PWD publication by Janssen et al.](https://arxiv.org/abs/2505.20366).
+It uses **Quantum ESPRESSO (QE)**, an electronic-structure simulation package,
+to calculate energies for structures with different volumes. The workflow:
+
+1. Creates a bulk structure and prepares its calculation parameters.
+2. Relaxes the structure with one `workflow.calculate_qe` task.
+3. Generates five strained structures and prepares their parameters.
+4. Evaluates those structures with five parallel `workflow.calculate_qe` tasks.
+5. Collects the energies and volumes and plots an energy–volume curve.
+
+PWD records these steps as function nodes and their input/output connections.
+The NOMAD parser imports that graph and, when calculation files are supplied,
+connects its tasks to parsed calculation records. NOMAD does not execute the
+Python functions during import.
+
+Two bundles illustrate the difference between a recipe and an export with data:
+
+| Bundle | Contents | What to explore |
+| --- | --- | --- |
+| `quantum_espresso.zip` | The workflow recipe, Python functions, and software requirements. | The graph and helper stages without linked calculation data. |
+| `data_export.zip` | An exported version of the workflow plus mock calculation directories and sample QE outputs. | The graph, helper stages, and links to parsed calculation records. |
+
+!!! note "Demonstration data"
+    The exported bundle is a GUI integration fixture. Its mock calculation data
+    do not reproduce the publication's energy–volume results. Use it to explore
+    workflow representation and navigation.
+
+## 1. Start the prepared NOMAD demo
+
+Use the
+[PWD demo distribution](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo)
+for a tested combination of NOMAD, the GUI, this parser, the electronic and
+atomistic parsers, and the run schema. The electronic parsers recognize the QE
+outputs; installing the PWD parser alone does not provide that capability.
+
+You need Git, [uv](https://docs.astral.sh/uv/) 0.11.28 or newer, and a running
+Docker engine with Compose support for `--wait`. Allow at least 8 GB RAM for
+Docker. The distribution selects Python 3.12 and supplies a dependency lockfile.
+
+```bash
+git clone --branch demo/python-workflow-definition --recurse-submodules \
+  https://github.com/JFRudzinski/nomad-distro-dev.git nomad-distro-dev-pwd-demo
+cd nomad-distro-dev-pwd-demo
+uv sync --frozen
+uv run --frozen poe setup
+uv run --frozen poe start
+```
+
+Keep the last command running. Open
+<http://localhost:18000/nomad-oasis/gui/v2/> and log in with username **`test`**
+and password **`password`**. These are public credentials for the local demo.
+Initial startup can take a few minutes.
+
+The distribution's [launch guide](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo)
+is the reference for its pinned versions, ports, troubleshooting, and platform
+limitations. Use `git submodule update --init --recursive` to restore the pins;
+`git submodule update --remote` would move away from the tested versions.
+
+If you already have a compatible NOMAD installation, you can use the bundles
+below there instead. Ensure that the PWD parser, electronic parsers, and their
+schema dependencies are enabled.
+
+## 2. Upload the exported workflow
+
+In the distro checkout, the bundles are under
+`dev_notes/python_workflow_definition_demo/data/`. They are also available from
+the [demo data directory](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo/data).
+
+1. Open **Uploads**, create a new upload, and select `data_export.zip`.
+2. Wait until processing finishes.
+3. Open the entry whose mainfile is `data_export/workflow.json`.
+4. Find its **Workflow** card.
+
+Upload the ZIP directly. It includes a named `data_export/` directory, keeping
+`workflow.json`, `workflow.py`, `environment.yaml`, and the calculation
+directories together. The parser repository also contains this integration
+fixture at `tests/data/data_export/test_upload.zip`.
+
+## 3. Explore the calculations and helper stages
+
+If the viewer initially displays only a selection of tasks, enter **`0:9`** in
+its task range/filter to display the nine top-level tasks: six calculations and
+three `Utility Functions #N` stages. The five strained-structure calculations
+should appear as parallel branches.
+
+The helper stages reflect connected groups in the PWD graph:
+
+| Stage | Functions in this example | Purpose |
+| --- | --- | --- |
+| `Utility Functions #1` | `get_bulk_structure` and `get_dict` | Prepare the initial structure and calculation parameters. |
+| `Utility Functions #2` | `generate_structures` and five `get_dict` calls | Prepare the strained structures for the parallel calculations. |
+| `Utility Functions #3` | Two `get_list` calls and `plot_energy_volume_curve` | Collect calculation results and produce the plot. |
+
+Click a utility stage's rectangle to expand it. Its function nodes should remain
+connected to the surrounding calculation tasks through the stage's inputs and
+outputs.
+
+This grouping is not a QE-specific rule. The parser keeps tasks with a
+`working_directory` input at the top level, then forms a utility stage for each
+connected component of the remaining function graph. Parallel forks and joins
+stay in the same component when connected through helper functions; calculations
+separate helper stages. The stage numbers reflect graph order, not function
+names or a fixed scientific meaning.
+
+## 4. Open a calculation record
+
+Click a calculation task's rectangle to inspect its referenced workflow, then
+click the workflow title to open the corresponding QE calculation entry. Inspect
+its parsed structure and calculation metadata, then return to the PWD workflow.
+
+The example supplies `working_directory` inputs in the graph. The exported
+version also records resolved directories on function nodes. These values come
+from the input bundle. The parser uses that execution context to locate the
+uploaded calculation files, then asks NOMAD's configured parser registry which
+files produce entries.
+
+A task becomes a calculation reference only when exactly one file in its
+directory matches a NOMAD parser. A missing, unmatched, or ambiguous directory
+leaves the task as a local PWD task. There is no rule that treats every `.out`
+file as a calculation record.
+
+## 5. Inspect a Python function's source metadata
+
+PWD function identifiers also provide context for Python tasks. For example,
+`workflow.calculate_qe` gives the inferred metadata:
+
+| Quantity | Value |
+| --- | --- |
+| `module` | `workflow` |
+| `function_name` | `calculate_qe` |
+| `source_path` | `workflow.py` |
+
+In the workflow entry's archive, inspect a function node's `function_source`
+subsection under `workflow2.pwd_nodes`. Function tasks link to this
+`PythonFunctionSource` section through their `section` reference. This lets a
+Python task refer to archive metadata even when it has no calculation record.
+
+The source path is inferred from the module identifier; it does not verify that
+the module is present or attach its source file. Modules from installed packages,
+such as `python_workflow_definition.shared`, are represented in the same way.
+
+## 6. Compare the recipe and a pure Python workflow
+
+Create separate uploads for the other bundles:
+
+- **`quantum_espresso.zip`:** Open `quantum_espresso/workflow.json`. The six
+  calculation tasks and three utility stages remain visible, even though no
+  calculation files are available to turn those tasks into references.
+- **`arithmetic.zip`:** Open `arithmetic/workflow.json`. Its three Python
+  functions stay at the top level. With no execution tasks, there is no utility
+  subworkflow to expand.
+
+These comparisons distinguish importing a graph from attaching the records of
+its calculations.
+
+## Finish and share
+
+Stop the foreground NOMAD process with **Ctrl-C**, then run `docker compose down`
+from the distro root. This retains the demo's stored uploads. Let processing
+finish before stopping: the development Temporal server resets its execution
+history on restart.
+
+The [demo guide](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo)
+also includes an API verification command and
+[two overview slides with image previews](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo/slides)
+for showing the integration without launching NOMAD.
