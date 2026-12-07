@@ -124,6 +124,19 @@ from the input bundle. The parser uses that execution context to locate the
 uploaded calculation files, then asks NOMAD's configured parser registry which
 files produce entries.
 
+Relative directories such as `calculations/run_1` are resolved in full from the
+folder containing `workflow.json`. Paths use forward slashes or Windows
+separators. The parser normalizes `.` and internal `..` components within that
+folder. Calculation directories and files must resolve inside the workflow
+folder, including when a path contains symlinks.
+
+Absolute directories recorded by an exporter use the existing bundle convention.
+For example, `/home/nomad/mock_calculation_2` maps to the sibling folder
+`mock_calculation_2` beside `workflow.json`. Recorded function-node metadata takes
+precedence over the recipe input. New portable exports should use relative paths
+that preserve their complete directory hierarchy. If a relative directory is
+missing, its task remains local.
+
 A task becomes a calculation reference only when exactly one file in its
 directory matches a NOMAD parser. A missing, unmatched, or ambiguous directory
 leaves the task as a local PWD task. There is no rule that treats every `.out`

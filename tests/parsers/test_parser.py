@@ -940,11 +940,9 @@ def test_task_reference_resolution(tmp_path, monkeypatch):
     # 4. Run the resolution
     parser = PythonWorkflowDefinitionParser()
     logger = MagicMock()
-    monkeypatch.setattr(
-        parser,
-        'find_mainfile_in_directory',
-        lambda directory, logger: 'pw.out',
-    )
+    from nomad.parsing import parsers
+
+    monkeypatch.setattr(parsers, 'match_parser', lambda path: (MagicMock(), None))
 
     parser._resolve_task_references(workflow, mainfile_path, mock_archive, logger)
 
@@ -995,9 +993,7 @@ def test_find_mainfile_rejects_ambiguous_directory(tmp_path, monkeypatch):
 
     (tmp_path / 'first.data').write_text('first')
     (tmp_path / 'second.data').write_text('second')
-    monkeypatch.setattr(
-        parsers, 'match_parser', lambda path: (MagicMock(), None)
-    )
+    monkeypatch.setattr(parsers, 'match_parser', lambda path: (MagicMock(), None))
 
     logger = MagicMock()
     parser = PythonWorkflowDefinitionParser()
@@ -1029,9 +1025,7 @@ def test_workflow_simplification(parser, test_data_path, example_name):
     top_level_tasks = workflow.tasks
 
     utility_workflows = [
-        task
-        for task in top_level_tasks
-        if task.name.startswith('Utility Functions')
+        task for task in top_level_tasks if task.name.startswith('Utility Functions')
     ]
 
     assert [workflow.name for workflow in utility_workflows] == [
@@ -1055,9 +1049,7 @@ def test_workflow_simplification(parser, test_data_path, example_name):
         assert task.module_function == 'workflow.calculate_qe'
         assert any(link.name == 'working_directory' for link in task.inputs)
 
-    utility_tasks = [
-        task for workflow in utility_workflows for task in workflow.tasks
-    ]
+    utility_tasks = [task for workflow in utility_workflows for task in workflow.tasks]
     assert len(utility_tasks) == QE_UTILITY_TASKS
     for task in utility_tasks:
         assert task.module_function != 'workflow.calculate_qe'
@@ -1108,9 +1100,9 @@ def test_reference_resolution_after_utility_grouping(
     monkeypatch.setattr(
         parsers,
         'match_parser',
-        lambda path: (MagicMock(), None)
-        if Path(path).name == 'pw.out'
-        else (None, None),
+        lambda path: (
+            (MagicMock(), None) if Path(path).name == 'pw.out' else (None, None)
+        ),
     )
 
     source_dir = test_data_path / 'data_export'
