@@ -2,13 +2,14 @@ site_name: nomad-parser-pwd
 site_description: A parser and schema for the Python workflow definition.
 site_author: Joseph Rudzinski
 
-repo_url: https://github.com/FAIRmat-NFDI/nomad-parser-pwd
+repo_url: https://github.com/FAIRmat-NFDI/nomad-parser-python-workflow-definition
 edit_uri: ""
 
 nav:
   - Home: index.md
   - Installation: installation.md
-  # - Tutorial: tutorial/tutorial.md
+  - Tutorial:
+      - Explore a PWD workflow in NOMAD: tutorial/demo.md
   # - How-to guides:
   #     - Install this Plugin: how_to/install_this_plugin.md
   #     - Use this Plugin: how_to/use_this_plugin.md

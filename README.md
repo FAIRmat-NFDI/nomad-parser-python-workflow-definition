@@ -68,19 +68,11 @@ ruff check . --fix
 
 ## 5. Demo & Usage
 
-To demonstrate the plugin functionality:
+Follow the [PWD demo tutorial](docs/tutorial/demo.md) for a complete walkthrough
+of a Quantum ESPRESSO energy–volume workflow in NOMAD. It introduces the example,
+explains the recipe-only and mock-data bundles, and walks through utility stages,
+calculation links, and function source metadata.
 
-### Prerequisites
-A valid upload must contain the following "Companion Files":
-* `workflow.json` (The graph structure)
-* `workflow.py` (The Python script definition)
-* `environment.yaml` (Dependency definition)
-
-### Verification Steps
-1.  **Start the GUI:** Run your local NOMAD instance and navigate to the UI.
-2.  **Upload:** Create a new upload and drop the example files (e.g., files in `tests/data/data_export/`).
-3.  **Visual Verification:**
-    * **Graph View:** Open the Workflow entry. The QE examples have six execution tasks and three expandable utility stages. If the viewer initially samples the tasks, enter `0:9` in its task filter to show all nine top-level tasks.
-    * **Data Links:** A calculation directory must contain exactly one NOMAD-recognized mainfile. Click its task rectangle to inspect the referenced workflow, then the workflow title to open the calculation entry. Unmatched or ambiguous directories remain local PWD tasks.
-
-`tests/data/data_export/test_upload.zip` is a GUI integration fixture containing mock calculation directories and example QE outputs. Its calculation data do not reproduce the publication's energy-volume dataset. Use it to test navigation and grouping, not to draw scientific conclusions.
+The tutorial links to a prepared NOMAD distribution with pinned dependencies,
+ready-to-upload ZIPs, and presentation slides. Importing the example archives its
+description and available calculation data; it does not run the simulations.
