@@ -76,9 +76,12 @@ In the distro checkout, the bundles are under
 `dev_notes/python_workflow_definition_demo/data/`. They are also available from
 the [demo data directory](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo/data).
 
-1. Open **Uploads**, create a new upload, and select `data_export.zip`.
+1. In the demo GUI, open **Projects**, choose **New Project**, add a project
+   name, attach `data_export.zip` with **Add Files**, and choose **Create**.
+   Other NOMAD deployments may call this area **Uploads**.
 2. Wait until processing finishes.
-3. Open the entry whose mainfile is `data_export/workflow.json`.
+3. Open the project's **Entries** tab and the entry whose mainfile is
+   `data_export/workflow.json`.
 4. Find its **Workflow** card.
 
 Upload the ZIP directly. It includes a named `data_export/` directory, keeping
@@ -123,6 +126,19 @@ version also records resolved directories on function nodes. These values come
 from the input bundle. The parser uses that execution context to locate the
 uploaded calculation files, then asks NOMAD's configured parser registry which
 files produce entries.
+
+Relative directories such as `calculations/run_1` are resolved in full from the
+folder containing `workflow.json`. Paths use forward slashes or Windows
+separators. The parser normalizes `.` and internal `..` components within that
+folder. Calculation directories and files must resolve inside the workflow
+folder, including when a path contains symlinks.
+
+Absolute directories recorded by an exporter use the existing bundle convention.
+For example, `/home/nomad/mock_calculation_2` maps to the sibling folder
+`mock_calculation_2` beside `workflow.json`. Recorded function-node metadata takes
+precedence over the recipe input. New portable exports should use relative paths
+that preserve their complete directory hierarchy. If a relative directory is
+missing, its task remains local.
 
 A task becomes a calculation reference only when exactly one file in its
 directory matches a NOMAD parser. A missing, unmatched, or ambiguous directory

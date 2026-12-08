@@ -18,6 +18,8 @@
 
 import json
 import os
+import posixpath
+from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -58,7 +60,7 @@ class PythonWorkflowDefinitionParser(MatchingParser):
         )
 
     def find_mainfile_in_directory(
-        self, directory_path: str, logger=None
+        self, directory_path: str, logger=None, *, mainfile: str | None = None
     ) -> str | None:
         """
         Find the unique file in a task directory that NOMAD recognizes.
@@ -68,24 +70,35 @@ class PythonWorkflowDefinitionParser(MatchingParser):
         filenames and extensions are deliberately not interpreted here. Multiple
         matched files are ambiguous and therefore do not produce a reference.
         """
-        if not os.path.isdir(directory_path):
-            return None
-
+        directory = Path(directory_path)
         try:
-            files = sorted(os.listdir(directory_path))
-        except Exception:
+            source = Path(mainfile).resolve() if mainfile else None
+            root = source.parent if source else directory.resolve()
+            if not directory.resolve().is_relative_to(root):
+                return None
+            files = sorted(directory.iterdir())
+        except (OSError, ValueError, RuntimeError):
             return None
 
         from nomad.parsing.parsers import match_parser
 
         matched_files = []
-        for filename in files:
-            candidate = os.path.join(directory_path, filename)
-            if not os.path.isfile(candidate):
-                continue
-            parser, _ = match_parser(candidate)
-            if parser is not None:
-                matched_files.append(filename)
+        try:
+            for candidate in files:
+                resolved = candidate.resolve()
+                if (
+                    not candidate.is_file()
+                    or not resolved.is_relative_to(root)
+                    or resolved == source
+                ):
+                    continue
+                parser, _ = match_parser(str(candidate))
+                if parser is not None:
+                    matched_files.append(candidate.name)
+        except (OSError, ValueError, RuntimeError) as error:
+            if logger is not None:
+                logger.warning(f'Cannot inspect {directory_path}: {error}')
+            return None
 
         if len(matched_files) == 1:
             return matched_files[0]
@@ -96,6 +109,31 @@ class PythonWorkflowDefinitionParser(MatchingParser):
                 f'NOMAD matched {matched_files}.'
             )
         return None
+
+    @staticmethod
+    def _normalize_working_directory(work_dir: str) -> str | None:
+        """Keep relative hierarchy and rebase legacy absolute export paths."""
+        if not isinstance(work_dir, str) or not work_dir or '\x00' in work_dir:
+            return None
+        work_dir = work_dir.replace('\\', '/')
+        windows_path = PureWindowsPath(work_dir)
+        if windows_path.is_absolute() or work_dir.startswith('/'):
+            # Absolute exporter paths identify a folder bundled beside workflow.json.
+            return PureWindowsPath(posixpath.normpath(work_dir)).name or None
+        if windows_path.drive:
+            return None
+
+        parts = []
+        for part in work_dir.split('/'):
+            if part in ('', '.'):
+                continue
+            if part == '..':
+                if not parts:
+                    return None
+                parts.pop()
+            else:
+                parts.append(part)
+        return '/'.join(parts) or '.'
 
     @staticmethod
     def _get_task_working_directory(task) -> str | None:
@@ -382,6 +420,17 @@ class PythonWorkflowDefinitionParser(MatchingParser):
         with a NOMAD TaskReference linking to that entry.
         """
         final_tasks = []
+        upload_mainfile = getattr(getattr(archive, 'metadata', None), 'mainfile', None)
+        if not isinstance(upload_mainfile, str) or not upload_mainfile:
+            return
+        upload_mainfile = upload_mainfile.replace('\\', '/')
+        if upload_mainfile.startswith('/') or PureWindowsPath(upload_mainfile).drive:
+            return
+        upload_mainfile = posixpath.normpath(upload_mainfile)
+        if upload_mainfile == '..' or upload_mainfile.startswith('../'):
+            return
+        workflow_rel_dir = posixpath.dirname(upload_mainfile)
+        workflow_dir = Path(mainfile).resolve().parent
 
         for task in workflow.tasks:
             # The graph input identifies execution tasks and provides their directory.
@@ -389,31 +438,22 @@ class PythonWorkflowDefinitionParser(MatchingParser):
             found_reference = False
 
             if work_dir:
-                # Clean the path: get only the folder name, ignoring absolute paths
-                clean_work_dir = os.path.basename(os.path.normpath(work_dir))
-
-                # Construct absolute path for SCANNING (using mainfile system path)
-                current_sys_dir = os.path.dirname(mainfile)
-                target_sys_dir = os.path.join(current_sys_dir, clean_work_dir)
+                relative_dir = self._normalize_working_directory(work_dir)
+                if relative_dir is None:
+                    logger.warning(f'Cannot resolve working directory: {work_dir!r}')
+                    final_tasks.append(task)
+                    continue
+                target_sys_dir = workflow_dir / relative_dir
 
                 # Scan for file
                 found_filename = self.find_mainfile_in_directory(
-                    target_sys_dir, logger
+                    str(target_sys_dir), logger, mainfile=mainfile
                 )
 
                 if found_filename:
-                    # Calculate path relative to upload root for LINKING
-                    # We use archive.metadata.mainfile instead of 'mainfile' string
-                    # to avoid getting the internal server path (.volumes/...)
-                    workflow_rel_dir = os.path.dirname(archive.metadata.mainfile)
-
-                    # Use clean_work_dir here to ensure the link path is correct
-                    final_path_in_upload = os.path.join(
-                        workflow_rel_dir, clean_work_dir, found_filename
+                    final_path_in_upload = posixpath.normpath(
+                        posixpath.join(workflow_rel_dir, relative_dir, found_filename)
                     )
-
-                    # Ensure forward slashes for URLs/Links even on Windows
-                    final_path_in_upload = final_path_in_upload.replace('\\', '/')
 
                     # Construct Reference String
                     # ../upload/archive/mainfile/{path}#/workflow2
