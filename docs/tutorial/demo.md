@@ -76,9 +76,12 @@ In the distro checkout, the bundles are under
 `dev_notes/python_workflow_definition_demo/data/`. They are also available from
 the [demo data directory](https://github.com/JFRudzinski/nomad-distro-dev/tree/demo/python-workflow-definition/dev_notes/python_workflow_definition_demo/data).
 
-1. Open **Uploads**, create a new upload, and select `data_export.zip`.
+1. In the demo GUI, open **Projects**, choose **New Project**, add a project
+   name, attach `data_export.zip` with **Add Files**, and choose **Create**.
+   Other NOMAD deployments may call this area **Uploads**.
 2. Wait until processing finishes.
-3. Open the entry whose mainfile is `data_export/workflow.json`.
+3. Open the project's **Entries** tab and the entry whose mainfile is
+   `data_export/workflow.json`.
 4. Find its **Workflow** card.
 
 Upload the ZIP directly. It includes a named `data_export/` directory, keeping
