@@ -145,25 +145,54 @@ directory matches a NOMAD parser. A missing, unmatched, or ambiguous directory
 leaves the task as a local PWD task. There is no rule that treats every `.out`
 file as a calculation record.
 
-## 5. Inspect a Python function's source metadata
+## 5. Inspect specification files and Python function sources
 
-PWD function identifiers also provide context for Python tasks. For example,
-`workflow.calculate_qe` gives the inferred metadata:
+The workflow has three additional specification inputs: **PWD graph specification**,
+**PWD Python implementation**, and **PWD software environment**. Click an input's
+circle, then its label to inspect the annotated file section. Follow its **File**
+link to preview the uploaded file. The sections are
+also available under `workflow2.method.specification_files` in the archive.
 
-| Quantity | Value |
+These are workflow-level context inputs added by NOMAD. They do not add arguments
+to the Python functions or change the original PWD data-flow graph. The conda
+file is a declaration of software requirements, not proof of an installed or
+executed environment. The parser never installs those requirements.
+
+Both `environment.yaml` and `environment.yml` are accepted beside `workflow.json`.
+Identical copies produce one environment input, preferring `.yaml`. Conflicting
+copies remain separately linked, with an ambiguity warning and no claim that a
+single environment was selected.
+
+Expand a Python function rectangle and click its title to open its
+`PythonFunctionSource` section. For example, `workflow.calculate_qe` provides:
+
+| Quantity | Meaning |
 | --- | --- |
-| `module` | `workflow` |
-| `function_name` | `calculate_qe` |
-| `source_path` | `workflow.py` |
+| `module`, `function_name` | Function identity from the PWD graph. |
+| `source_path` | Module-relative path inferred from that identity. |
+| `file` | Concrete upload-relative link, when a corresponding source file exists. |
+| `description` | The function docstring, or a factual function label. |
+| `line_start`, `line_end` | Identified function range, including decorators; lines are 1-based and inclusive. |
 
-In the workflow entry's archive, inspect a function node's `function_source`
-subsection under `workflow2.pwd_nodes`. Function tasks link to this
-`PythonFunctionSource` section through their `section` reference. This lets a
-Python task refer to archive metadata even when it has no calculation record.
+The demo file viewer opens the whole file. Line numbers are metadata for locating
+the function; the viewer does not yet jump to a line or highlight a range.
 
-The source path is inferred from the module identifier; it does not verify that
-the module is present or attach its source file. Modules from installed packages,
-such as `python_workflow_definition.shared`, are represented in the same way.
+Source inspection is static and runs with size, resource, and timeout limits in
+an isolated helper process. Uploaded Python is never imported or executed. Only
+files inside the workflow folder are eligible for links. Module files and package
+`__init__.py` layouts are supported when unambiguous. Missing or malformed source,
+ambiguous definitions, and unsupported dynamic functions retain available file
+links and identity metadata without guessed line ranges.
+
+Library functions such as `python_workflow_definition.shared.get_dict` usually
+retain only inferred metadata because their source is not uploaded. The parser
+does not substitute source from its installed packages or fetch it online.
+
+The data-export bundle's original empty Python and environment placeholders have
+been restored from the historical upstream QE example. Its fixture README records
+the upstream revision, content hashes, formatting adaptation, and license. These
+files accompany mock calculation records; they do not prove that the records
+were produced by executing this source.
 
 ## 6. Compare the recipe and a pure Python workflow
 

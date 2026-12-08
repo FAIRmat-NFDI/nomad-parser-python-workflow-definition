@@ -34,6 +34,7 @@ from python_workflow_definition.models import PythonWorkflowDefinitionWorkflow
 from ..schema_packages.pwd import (
     PythonWorkflowDefinition,
 )
+from .specification import enrich_specification, find_companions
 
 configuration = config.get_plugin_entry_point(
     'nomad_parser_pwd.parsers:parser_entry_point'
@@ -178,8 +179,8 @@ class PythonWorkflowDefinitionParser(MatchingParser):
         1. File must be named exactly "workflow.json"
         2. The JSON content must match PWD structure
 
-        Note: Companion files (workflow.py, environment.yaml) are checked during
-        parsing and will cause parsing errors if missing, but don't prevent
+        Note: Companion files (workflow.py and environment.yaml/environment.yml)
+        are checked during parsing and cause errors if missing. They do not prevent
         initial file detection for partial parsing scenarios.
 
         Args:
@@ -205,70 +206,25 @@ class PythonWorkflowDefinitionParser(MatchingParser):
         # Companion files will be checked during parsing
         return self._validate_pwd_structure(decoded_buffer)
 
-    def _check_required_companion_files(self, json_filename: str, logger) -> None:
-        """
-        Check for required companion files and raise errors if missing.
-
-        This allows partial parsing but marks parsing as unsuccessful if
-        companion files are missing.
-        """
-        import os
-
-        directory = os.path.dirname(json_filename)
-        if not directory:
-            directory = '.'
-
-        missing_files = []
-
-        # Check for required workflow.py file
-        workflow_py_path = os.path.join(directory, 'workflow.py')
-        if not os.path.isfile(workflow_py_path):
-            missing_files.append('workflow.py')
-
-        # Check for required environment.yaml file
-        environment_yaml_path = os.path.join(directory, 'environment.yaml')
-        if not os.path.isfile(environment_yaml_path):
-            missing_files.append('environment.yaml')
-
-        # Log status of companion files
-        self._log_companion_files(json_filename, logger)
-
-        # Raise error if any required files are missing
-        if missing_files:
-            error_msg = (
-                f'Missing required companion files: {", ".join(missing_files)}. '
-                'Python Workflow Definition projects require workflow.json, '
-                'workflow.py, and environment.yaml files.'
-            )
-            logger.error(error_msg)
-            raise FileNotFoundError(error_msg)
-
-        logger.info('All required companion files found')
+    def _check_required_companion_files(self, json_filename: str, logger):
+        """Require contained Python and conda files, accepting both YAML suffixes."""
+        companions = find_companions(json_filename)
+        missing = []
+        if companions.python_source is None:
+            missing.append('workflow.py')
+        if not companions.environments:
+            missing.append('environment.yaml or environment.yml')
+        self._log_companion_files(json_filename, logger, companions=companions)
+        if missing:
+            message = f'Missing required companion files: {", ".join(missing)}.'
+            logger.error(message)
+            raise FileNotFoundError(message)
+        return companions
 
     def _has_companion_files(self, json_filename: str) -> bool:
-        """
-        Check for required companion files.
-
-        Required: workflow.py, environment.yaml
-        """
-        import os
-
-        # Get the directory containing the workflow.json file
-        directory = os.path.dirname(json_filename)
-        if not directory:
-            directory = '.'
-
-        # Check for required workflow.py file
-        workflow_py_path = os.path.join(directory, 'workflow.py')
-        if not os.path.isfile(workflow_py_path):
-            return False
-
-        # Check for required environment.yaml file
-        environment_yaml_path = os.path.join(directory, 'environment.yaml')
-        if not os.path.isfile(environment_yaml_path):
-            return False
-
-        return True  # Both required files are present
+        """Check the same companion-file rules used by parsing."""
+        companions = find_companions(json_filename)
+        return companions.python_source is not None and bool(companions.environments)
 
     def _validate_pwd_structure(self, content: str) -> bool:
         """Validate if content matches Python workflow definition structure."""
@@ -374,36 +330,12 @@ class PythonWorkflowDefinitionParser(MatchingParser):
             return False
         return True
 
-    def _log_companion_files(self, json_filename: str, logger) -> None:
-        """Log information about companion files in the directory."""
-        import os
-
-        directory = os.path.dirname(json_filename)
-        if not directory:
-            directory = '.'
-
-        # Check for workflow.py (required)
-        workflow_py_path = os.path.join(directory, 'workflow.py')
-        has_workflow_py = os.path.isfile(workflow_py_path)
-
-        # Check for environment.yaml (required)
-        environment_yaml_path = os.path.join(directory, 'environment.yaml')
-        has_environment_yaml = os.path.isfile(environment_yaml_path)
-
+    def _log_companion_files(self, json_filename, logger, *, companions=None):
+        companions = companions or find_companions(json_filename)
         logger.info(
-            f'Required files - workflow.py: {has_workflow_py}, '
-            f'environment.yaml: {has_environment_yaml}'
+            f'Required files - workflow.py: {companions.python_source is not None}, '
+            f'conda environments: {[path.name for path in companions.environments]}'
         )
-
-        if has_workflow_py and has_environment_yaml:
-            logger.info('All required companion files found')
-        else:
-            missing_files = []
-            if not has_workflow_py:
-                missing_files.append('workflow.py')
-            if not has_environment_yaml:
-                missing_files.append('environment.yaml')
-            logger.warning(f'Missing required files: {", ".join(missing_files)}')
 
     def _resolve_task_references(
         self,
@@ -509,16 +441,13 @@ class PythonWorkflowDefinitionParser(MatchingParser):
 
         try:
             # Check for required companion files first
-            self._check_required_companion_files(mainfile, logger)
+            companions = self._check_required_companion_files(mainfile, logger)
 
             # Read and validate the JSON file
             with open(mainfile, encoding='utf-8') as f:
                 file_content = f.read()
 
             logger.info(f'Read workflow definition file: {mainfile}')
-
-            # Check for companion files and log their presence
-            self._log_companion_files(mainfile, logger)
 
             # Parse using Pydantic model for validation
             try:
@@ -546,6 +475,10 @@ class PythonWorkflowDefinitionParser(MatchingParser):
                 # Resolve top-level execution tasks only after grouping. Replacing
                 # tasks first would discard the PWD fields used for classification.
                 self._resolve_task_references(workflow, mainfile, archive, logger)
+
+                enrich_specification(
+                    workflow, mainfile, archive, companions=companions, logger=logger
+                )
 
                 logger.info('Successfully created Python Workflow Definition from JSON')
 
