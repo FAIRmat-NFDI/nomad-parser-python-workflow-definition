@@ -179,7 +179,7 @@ class PythonWorkflowDefinitionParser(MatchingParser):
         1. File must be named exactly "workflow.json"
         2. The JSON content must match PWD structure
 
-        Note: Companion files (workflow.py and environment.yaml/environment.yml)
+        Note: The Python module and conda environment companion files
         are checked during parsing and cause errors if missing. They do not prevent
         initial file detection for partial parsing scenarios.
 

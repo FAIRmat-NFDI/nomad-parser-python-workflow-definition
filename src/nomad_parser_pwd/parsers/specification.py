@@ -13,8 +13,11 @@ from nomad.datamodel.metainfo.workflow import Link
 
 from ..schema_packages.pwd import PWDSpecificationFile
 
+# Largest complete file eligible for AST inspection.
 MAX_SOURCE_BYTES = 1024 * 1024
+# Total bytes read, including rejected files and oversize-detection bytes.
 MAX_TOTAL_SOURCE_BYTES = 4 * MAX_SOURCE_BYTES
+# Attempted files, including empty, oversized, and unreadable files.
 MAX_SOURCE_FILES = 64
 SOURCE_INSPECTION_TIMEOUT = 5
 FILE_LABELS = {
@@ -111,26 +114,39 @@ def module_source(root: Path, module: str) -> Path | None:
 
 
 def inspect_sources(paths: set[Path], logger) -> dict:
-    """Read bounded sources, then parse them in a separate isolated process."""
+    """Bound file attempts and actual reads before optional AST inspection.
+
+    A full read at the remaining byte limit cannot establish EOF. Skip that
+    last file rather than inspect potentially truncated source. Previously
+    collected files can still be inspected when the read budget is exhausted.
+    The subprocess timeout applies to the AST helper, not to filesystem reads.
+    """
     sources = {}
-    total = 0
-    for path in sorted(paths):
+    total_read_bytes = 0
+    for attempted_files, path in enumerate(sorted(paths)):
+        remaining_bytes = MAX_TOTAL_SOURCE_BYTES - total_read_bytes
+        if attempted_files >= MAX_SOURCE_FILES or remaining_bytes <= 0:
+            logger.warning('PWD source read budget exceeded')
+            break
+        read_limit = min(MAX_SOURCE_BYTES + 1, remaining_bytes)
         try:
             with path.open('rb') as stream:
-                source = stream.read(MAX_SOURCE_BYTES + 1)
+                # Reserve the request so a partial read followed by an I/O error
+                # cannot bypass the budget. Refund unused bytes on success.
+                total_read_bytes += read_limit
+                source = stream.read(read_limit)
+                total_read_bytes -= read_limit - len(source)
         except OSError:
             continue
         if not source or len(source) > MAX_SOURCE_BYTES:
             logger.warning(f'Skipping empty or oversized Python source: {path.name}')
             continue
-        if (
-            len(sources) >= MAX_SOURCE_FILES
-            or total + len(source) > MAX_TOTAL_SOURCE_BYTES
-        ):
-            logger.warning('PWD source inspection budget exceeded')
+        if len(source) == read_limit:
+            logger.warning(
+                f'Skipping Python source at the read-budget boundary: {path.name}'
+            )
             break
         sources[str(path)] = base64.b64encode(source).decode('ascii')
-        total += len(source)
     if not sources:
         return {}
     helper = Path(__file__).with_name('_source_inspection.py')

@@ -177,12 +177,25 @@ Expand a Python function rectangle and click its title to open its
 The demo file viewer opens the whole file. Line numbers are metadata for locating
 the function; the viewer does not yet jump to a line or highlight a range.
 
-Source inspection is static and runs with size, resource, and timeout limits in
-an isolated helper process. Uploaded Python is never imported or executed. Only
+Source inspection is static. Uploaded Python is never imported or executed. Only
 files inside the workflow folder are eligible for links. Module files and package
 `__init__.py` layouts are supported when unambiguous. Missing or malformed source,
 ambiguous definitions, and unsupported dynamic functions retain available file
 links and identity metadata without guessed line ranges.
+
+Source inspection attempts at most 64 files and reads at most 4 MiB in total,
+including empty, unreadable, and oversized candidates in the attempt count and
+bytes from rejected files in the read budget. A complete source file must be at
+most 1 MiB to be inspected. One extra byte may be read to detect an oversized
+file, and it counts against the total. If the total budget cannot establish that
+the last file was read completely, that file is skipped; earlier complete files
+can still be inspected.
+
+The AST helper runs in a separate Python process with a five-second timeout and
+CPU/memory limits where the operating system supports them. The timeout covers
+the helper, not the preceding filesystem reads. Python isolated mode prevents
+uploaded modules from shadowing the helper's imports; it is not an operating-system
+security sandbox.
 
 Library functions such as `python_workflow_definition.shared.get_dict` usually
 retain only inferred metadata because their source is not uploaded. The parser
