@@ -13,7 +13,7 @@ additional calculation parsers.
 | **Python 3.12** | Recommended for standalone development; used by CI and required by the prepared demo. The plugin declares Python `>=3.10`, but the chosen NOMAD release and its dependencies also constrain the Python version. |
 | **Git** | Required to clone this repository and install its Git-pinned PWD dependency. |
 | **[uv](https://docs.astral.sh/uv/)** | Used by the commands below to manage Python and dependencies. The prepared demo requires uv **0.11.28 or newer**. |
-| **NOMAD Python package** | `nomad-lab>=1.3.0` is a declared dependency and is installed automatically. Standalone installation is checked with Python 3.12 and NOMAD 2.0.1; the demo pins its own tested NOMAD revision. |
+| **NOMAD Python package** | `nomad-lab>=2.0.0` is a declared dependency and is installed automatically. Standalone installation is checked with Python 3.12 and NOMAD 2.0.0; the demo pins its own tested NOMAD revision. |
 | **PWD library** | Installed automatically from the commit-pinned FAIRmat fork described below. |
 | **Docker and Docker Compose** | Needed for the optional local GUI demo, not for the standalone parser tests or documentation build. |
 
@@ -21,7 +21,7 @@ See the [OS-specific notes](#os-specific-notes) for macOS and Windows details.
 
 Importing a PWD workflow archives its description; it does not execute its
 Python functions. You do not need Quantum ESPRESSO, AiiDA, pyiron, or the packages
-listed in an uploaded `environment.yaml` merely to import and view that workflow.
+listed in an uploaded `environment.yaml` or `environment.yml` merely to import and view that workflow.
 
 ### PWD dependency and optional tools
 
@@ -191,7 +191,8 @@ both `nomad_parser_pwd.parsers:parser_entry_point` and
 the backend and workers after updating the environment. The GUI uses the
 backend's parsed workflow archives; it does not install this Python package.
 
-Upload `workflow.json`, `workflow.py`, and `environment.yaml` together in the same
+Upload `workflow.json`, `workflow.py`, and `environment.yaml` (or `environment.yml`)
+together in the same
 directory. Include the relevant calculation files and their configured NOMAD
 parsers when you want tasks to link to calculation entries. See the
 [demo tutorial](../tutorial/demo.md) for the expected bundle layout and reference

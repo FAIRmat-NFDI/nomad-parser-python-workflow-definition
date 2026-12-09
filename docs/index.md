@@ -37,7 +37,9 @@ See [Install This Plugin](how_to/install_this_plugin.md) for requirements, stand
 development, installation in an existing NOMAD deployment, and optional
 distro-dev usage.
 A PWD bundle contains `workflow.json` (the graph), `workflow.py` (the function
-definitions), and `environment.yaml` (the software requirements).
+definitions), and `environment.yaml` or `environment.yml` (the declared software
+requirements). NOMAD links all three files as workflow-level specification inputs
+and links function nodes to uploaded source files when available.
 
 The parser uses a commit-pinned
 [FAIRmat PWD fork](https://github.com/FAIRmat-NFDI/python-workflow-definition)
