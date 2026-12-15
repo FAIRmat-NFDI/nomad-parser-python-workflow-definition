@@ -27,7 +27,19 @@ The plugin extends the schema to make the graph interactive:
 The parser uses a robust detection mechanism (scanning for `"nodes": [...]`) to identify PWD files. This ensures reliable ingestion even during streaming uploads where standard JSON parsing might fail on partial buffers.
 
 ### D. Python Function Provenance
-Function tasks link to a `PythonFunctionSource` section containing the inferred module, function name, and source-file path. The path is metadata inferred from the `module.function` identifier; it does not verify or attach the source file. Importing a workflow into NOMAD does not execute its Python functions.
+Function tasks link to a `PythonFunctionSource` section containing module,
+function name, and inferred source path. When the source is uploaded beside the
+workflow, the section also provides an annotated file link, a docstring when
+available, and verified source line numbers. Source is inspected without importing
+or executing it. Missing library sources retain their inferred metadata.
+
+### E. The PWD Specification Files
+The JSON graph, Python implementation, and declared conda environment are exposed
+as annotated files and workflow-level specification inputs. These context inputs
+preserve the original function arguments, data-flow edges, and utility groups.
+Both `environment.yaml` and `environment.yml` are accepted. The environment file
+describes requirements; the parser does not install it or report it as an
+observed runtime environment.
 
 ## 4. Development & Installation
 

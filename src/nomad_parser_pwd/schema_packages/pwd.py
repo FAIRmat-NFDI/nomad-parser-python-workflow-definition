@@ -20,8 +20,9 @@ import logging
 from typing import Any
 
 from nomad.datamodel.data import ArchiveSection
+from nomad.datamodel.metainfo.eln import AnnotatedFile
 from nomad.datamodel.metainfo.workflow import Link, Task, Workflow
-from nomad.metainfo import JSON, Package, Quantity, Section, SubSection
+from nomad.metainfo import JSON, MEnum, Package, Quantity, Section, SubSection
 
 logger = logging.getLogger(__name__)
 
@@ -77,8 +78,17 @@ class WorkflowExecutionEnvironment(ArchiveSection):
     )
 
 
-class PythonFunctionSource(ArchiveSection):
-    """Source metadata inferred from a PWD ``module.function`` value."""
+class PWDSpecificationFile(AnnotatedFile):
+    """An uploaded file forming part of the PWD specification."""
+
+    role = Quantity(
+        type=MEnum('graph', 'python_source', 'environment'),
+        description='Role of the uploaded file in the PWD specification.',
+    )
+
+
+class PythonFunctionSource(AnnotatedFile):
+    """Function identity and available uploaded source, without importing code."""
 
     m_def = Section(validate=False)
 
@@ -98,6 +108,19 @@ class PythonFunctionSource(ArchiveSection):
             'Inferred path to the Python source file. The path is metadata only and '
             'does not imply that the file is present in the upload.'
         ),
+    )
+
+    line_start = Quantity(
+        type=int,
+        description=(
+            'First source line of the identified function, including decorators '
+            '(1-based).'
+        ),
+    )
+
+    line_end = Quantity(
+        type=int,
+        description='Last source line of the identified function (1-based, inclusive).',
     )
 
 
@@ -171,6 +194,14 @@ class PythonWorkflowDefinitionMethod(ArchiveSection):
     author = SubSection(
         sub_section=WorkflowAuthor,
         description='Workflow definition author information.',
+    )
+
+    specification_files = SubSection(
+        sub_section=PWDSpecificationFile,
+        repeats=True,
+        description=(
+            'Uploaded graph, Python implementation, and declared conda environment.'
+        ),
     )
 
     # Execution environment details
@@ -324,9 +355,15 @@ class PythonWorkflowDefinition(Workflow):
     # Statistics properties for workflow analysis
     @property
     def n_nodes(self) -> int:
-        """Get the number of nodes from native NOMAD structures."""
+        """Count graph entities, excluding the added specification-file inputs."""
         # Count workflow inputs, outputs, and function tasks
-        return len(self.inputs) + len(self.outputs) + len(self.tasks)
+        inputs = [
+            link
+            for link in self.inputs
+            if link.section is None
+            or not isinstance(link.section.m_resolved(), PWDSpecificationFile)
+        ]
+        return len(inputs) + len(self.outputs) + len(self.tasks)
 
     @property
     def n_edges(self) -> int:
@@ -585,8 +622,7 @@ class PythonWorkflowDefinition(Workflow):
                 section_id = id(section)
                 section_producers = producers.get(section_id, [])
                 is_external = not section_producers or any(
-                    producer not in component_indices
-                    for producer in section_producers
+                    producer not in component_indices for producer in section_producers
                 )
                 if is_external and section_id not in seen_inputs:
                     inputs.append(Link(name=input_link.name, section=section))
